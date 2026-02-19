@@ -9,7 +9,7 @@ module Checkset
       # base_domain: example.com
 
       # Directory containing check files (default: checks)
-      # checks_dir: checks
+      checks_dir: checks
 
       # Define suites to run checks against multiple targets:
       # suites:

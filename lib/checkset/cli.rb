@@ -90,6 +90,21 @@ module Checkset
                  config_file.suites
                end
 
+      if suites.empty?
+        $stderr.puts "Error: No suites defined in #{@config_path}"
+        $stderr.puts ""
+        $stderr.puts "Either add suites to your checkset.yml:"
+        $stderr.puts ""
+        $stderr.puts "  suites:"
+        $stderr.puts "    app:"
+        $stderr.puts "      target: https://app.%{domain}"
+        $stderr.puts ""
+        $stderr.puts "Or run against a single target:"
+        $stderr.puts ""
+        $stderr.puts "  bundle exec checkset --target https://example.com"
+        exit 1
+      end
+
       json_reporter = Reporter::JSON.new(configuration: config)
       browser_manager = BrowserManager.new(configuration: config)
       started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
