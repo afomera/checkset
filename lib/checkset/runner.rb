@@ -4,16 +4,35 @@ require "fileutils"
 
 module Checkset
   class Runner
-    def initialize(configuration: Checkset.configuration, filter: nil)
+    def initialize(configuration: Checkset.configuration, filter: nil, target_url: nil, suite_name: nil, browser_manager: nil, preloaded: false)
       @configuration = configuration
       @filter = filter
-      @browser_manager = BrowserManager.new(configuration: configuration)
+      @target_url = target_url || @configuration.target_url
+      @suite_name = suite_name
+      @browser_manager = browser_manager || BrowserManager.new(configuration: configuration)
+      @owns_browser = browser_manager.nil?
+      @preloaded = preloaded
       @credentials = Credentials.new(provider: configuration.credentials_provider)
     end
 
+    # Preload all check and prep files without running anything.
+    # Call this before spawning concurrent suite runners.
+    def self.preload(configuration: Checkset.configuration)
+      configuration.checks_paths.each do |path|
+        Dir.glob(File.join(path, "**", "*.rb")).sort.each { |f| require File.expand_path(f) }
+      end
+      configuration.preps_paths.each do |path|
+        Dir.glob(File.join(path, "**", "*.rb")).sort.each { |f| require File.expand_path(f) }
+      end
+    end
+
     def run
-      load_check_files
-      load_prep_files
+      if @preloaded
+        compute_check_files
+      else
+        load_check_files
+        load_prep_files
+      end
       check_classes = discover_checks
 
       if check_classes.empty?
@@ -21,7 +40,7 @@ module Checkset
         return []
       end
 
-      @browser_manager.start!
+      @browser_manager.start! if @owns_browser
 
       results = if @configuration.parallel > 1
                   run_parallel(check_classes, pool_size: @configuration.parallel)
@@ -31,15 +50,29 @@ module Checkset
 
       results
     ensure
-      @browser_manager.stop!
+      @browser_manager.stop! if @owns_browser
     end
 
     private
 
-    def load_check_files
+    def compute_check_files
+      @check_files = []
+
       @configuration.checks_paths.each do |path|
-        Dir.glob(File.join(path, "**", "*.rb")).sort.each { |f| require File.expand_path(f) }
+        if @suite_name
+          @check_files.concat(Dir.glob(File.join(path, "*.rb")).sort)
+          @check_files.concat(Dir.glob(File.join(path, @suite_name, "**", "*.rb")).sort)
+        else
+          @check_files.concat(Dir.glob(File.join(path, "**", "*.rb")).sort)
+        end
       end
+
+      @check_files.map! { |f| File.expand_path(f) }
+    end
+
+    def load_check_files
+      compute_check_files
+      @check_files.each { |f| require f }
     end
 
     def load_prep_files
@@ -51,11 +84,25 @@ module Checkset
     def discover_checks
       classes = ObjectSpace.each_object(Class).select { |klass| klass < Checkset::Check }
 
+      if @check_files
+        classes.select! do |klass|
+          source = klass.instance_method(:call).source_location&.first
+          source && @check_files.include?(source)
+        end
+      end
+
       if @filter
         classes.select! { |klass| klass.name&.include?(@filter) }
       end
 
-      classes.sort_by { |klass| klass.name || "" }
+      # Sort top-level checks first, then suite-specific checks, alphabetically within each group
+      top_level_files = @suite_name ? @configuration.checks_paths.flat_map { |p| Dir.glob(File.join(p, "*.rb")).map { |f| File.expand_path(f) } } : []
+
+      classes.sort_by do |klass|
+        source = klass.instance_method(:call).source_location&.first
+        top_level = top_level_files.include?(source) ? 0 : 1
+        [top_level, klass.name || ""]
+      end
     end
 
     def run_check(klass)
@@ -76,7 +123,7 @@ module Checkset
           page: page,
           result: result,
           credentials: @credentials,
-          target_url: @configuration.target_url,
+          target_url: @target_url,
           configuration: @configuration
         )
 
@@ -108,7 +155,7 @@ module Checkset
 
         begin
           prep_class = Prep.resolve(prep_name)
-          prep = prep_class.new(credentials: @credentials, target_url: @configuration.target_url)
+          prep = prep_class.new(credentials: @credentials, target_url: @target_url)
 
           if prep.satisfied?(page)
             step_result.pass!
@@ -170,7 +217,7 @@ module Checkset
       dir = File.join(@configuration.screenshots_dir, check_name)
       FileUtils.mkdir_p(dir)
       timestamp = Time.now.strftime("%Y%m%d_%H%M%S_%L")
-      page.screenshot(path: File.join(dir, "EMERGENCY_#{timestamp}.png"), full_page: true)
+      page.screenshot(path: File.join(dir, "EMERGENCY_#{timestamp}.png"), fullPage: true)
     rescue => e
       Checkset.logger.warn("Emergency screenshot failed: #{e.message}")
     end

@@ -12,8 +12,9 @@ module Checkset
         reset:  "\e[0m"
       }.freeze
 
-      def initialize(target_url:, io: $stdout)
+      def initialize(target_url:, suite_name: nil, io: $stdout)
         @target_url = target_url
+        @suite_name = suite_name
         @io = io
         @color = io.respond_to?(:tty?) && io.tty?
         @mutex = Mutex.new
@@ -21,7 +22,11 @@ module Checkset
 
       def print_header
         puts
-        puts "#{bold}Checkset#{reset} — #{@target_url}"
+        if @suite_name
+          puts "#{bold}Checkset#{reset} — #{bold}#{@suite_name}#{reset} → #{@target_url}"
+        else
+          puts "#{bold}Checkset#{reset} — #{@target_url}"
+        end
         puts line
         puts
       end

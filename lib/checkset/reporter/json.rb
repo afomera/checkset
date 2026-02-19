@@ -10,18 +10,19 @@ module Checkset
         @configuration = configuration
       end
 
-      def write(results)
+      def write(results, target_url: @configuration.target_url, suite_name: nil)
         dir = @configuration.results_dir
         FileUtils.mkdir_p(dir)
 
         timestamp = Time.now.strftime("%Y%m%d_%H%M%S")
-        path = File.join(dir, "results_#{timestamp}.json")
+        prefix = suite_name ? "results_#{suite_name}" : "results"
+        path = File.join(dir, "#{prefix}_#{timestamp}.json")
 
         total_duration = results.sum { |r| r.duration || 0 }
 
         data = {
           run_at: Time.now.iso8601,
-          target_url: @configuration.target_url,
+          target_url: target_url,
           duration: total_duration.round(2),
           summary: {
             total: results.size,

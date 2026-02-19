@@ -115,7 +115,7 @@ module Checkset
       FileUtils.mkdir_p(dir)
       path = File.join(dir, filename)
 
-      @page.screenshot(path: path, full_page: full_page)
+      @page.screenshot(path: path, fullPage: full_page)
       path
     rescue => e
       Checkset.logger.warn("Screenshot failed: #{e.message}")

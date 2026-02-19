@@ -1,0 +1,23 @@
+# checkset.yml — Maps suite names to target URLs
+#
+# Checks are auto-discovered by folder:
+#   examples/checks/hey/*.rb      → belongs to "hey" suite
+#   examples/checks/basecamp/*.rb → belongs to "basecamp" suite
+#   examples/checks/*.rb          → top-level, runs in EVERY suite
+#
+# Usage:
+#   bundle exec checkset --config examples/checkset.yml              # runs all suites
+#   bundle exec checkset --config examples/checkset.yml --suite hey  # runs just "hey"
+#   bundle exec checkset --target https://foo.com                    # ignores yml, original behavior
+
+checks_dir: examples/checks
+
+suites:
+  hey:
+    target: https://hey.com
+  basecamp:
+    target: https://basecamp.com
+  once:
+    target: https://once.com
+  ruby:
+    target: https://www.ruby-lang.org
