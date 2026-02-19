@@ -18,6 +18,10 @@ require_relative "checkset/reporter/json"
 require_relative "checkset/init"
 require_relative "checkset/cli"
 
+# Auto-define namespaces for user checks and preps
+module Checks; end
+module Preps; end
+
 module Checkset
   class Error < StandardError; end
 
