@@ -176,30 +176,54 @@ checks/
 ### `checkset.yml`
 
 ```yaml
+# Default domain for %{domain} interpolation
+base_domain: afomera.dev
+
 # Optional: override the checks directory (default: checks)
-checks_dir: checks
+# checks_dir: path/to/checks
 
 suites:
   app:
-    target: https://app.example.com
+    target: https://app.%{domain}
   admin:
-    target: https://admin.example.com
+    target: https://admin.%{domain}
+```
+
+Targets support two kinds of interpolation:
+
+- **`%{domain}`** — replaced with `base_domain` from the yml (or `--domain` CLI flag)
+- **`${ENV_VAR}`** — replaced with the environment variable's value
+
+```yaml
+suites:
+  app:
+    target: https://app.%{domain}         # uses base_domain or --domain
+  monitoring:
+    target: https://${MONITORING_HOST}     # uses env var
+  marketing:
+    target: https://marketing.example.com  # hardcoded, no interpolation
 ```
 
 ### Running suites
 
 ```bash
-# Run all suites from checkset.yml
+# Run all suites (uses base_domain from yml)
 bundle exec checkset
+
+# Override the domain for staging/preview environments
+bundle exec checkset --domain staging.afomera.dev
 
 # Run just one suite
 bundle exec checkset --suite app
 
-# Override with --target (ignores checkset.yml, loads all checks)
+# ENV vars work too
+MONITORING_HOST=status.example.com bundle exec checkset
+
+# Override with --target (ignores yml, loads all checks)
 bundle exec checkset --target https://staging.myapp.com
 ```
 
-Each suite runs checks from its subfolder (`checks/app/**/*.rb`) plus any top-level checks (`checks/*.rb`). A single browser is shared across all suites for efficiency.
+Each suite runs checks from its subfolder (`checks/app/**/*.rb`) plus any top-level checks (`checks/*.rb`). All suites run concurrently, sharing a single browser for efficiency.
 
 ## CLI
 
@@ -227,6 +251,8 @@ bundle exec checkset --help
 | `--target URL` | Target URL to verify against | required (unless `checkset.yml` exists) |
 | `--suite NAME` | Run only the named suite from `checkset.yml` | all suites |
 | `--config FILE` | Path to config file | `checkset.yml` |
+| `--domain DOMAIN` | Base domain for `%{domain}` in suite targets | `base_domain` from yml |
+| `--clean` | Remove all screenshots, traces, and results | |
 | `--headed` | Run browser in headed mode | headless |
 | `--browser TYPE` | `chromium`, `firefox`, or `webkit` | `chromium` |
 | `--parallel N` | Run N checks concurrently | `1` |
@@ -241,25 +267,56 @@ bundle exec checkset --help
 
 ### Terminal
 
+Single target:
+
 ```
 Checkset — https://staging.myapp.com
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-  PASS  UserCanSignIn .................. 1.2s
-  PASS  UserCanCheckout ................ 3.4s
-  FAIL  AdminCanViewDashboard .......... 2.1s
-        ✗ verify "dashboard loads" — timed out waiting for selector
-        screenshot: tmp/checkset/screenshots/admin_can_view_dashboard/FAIL_...png
-        trace: tmp/checkset/traces/admin_can_view_dashboard_...zip
+   PASS   UserCanSignIn .................. 1.2s
+   PASS   UserCanCheckout ................ 3.4s
+   FAIL   AdminCanViewDashboard .......... 2.1s
+          ✗ verify "dashboard loads" — timed out waiting for selector
+          screenshot: tmp/checkset/screenshots/admin_can_view_dashboard/FAIL_...png
+          trace: tmp/checkset/traces/admin_can_view_dashboard_...zip
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 2 passed, 1 failed (6.7s)
 Results: tmp/checkset/results/results_20260218_103000.json
 ```
 
+Suite mode (suites run concurrently, results printed per suite):
+
+```
+Checkset — app → https://app.afomera.dev
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   PASS   PageLoads ........................................ 0.8s
+   PASS   UserCanSignIn .................................... 1.2s
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2 passed (2.0s)
+Results: tmp/checkset/results/results_app_20260218_103000.json
+
+
+Checkset — admin → https://admin.afomera.dev
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+   PASS   PageLoads ........................................ 0.7s
+   PASS   AdminDashboard ................................... 1.5s
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2 passed (2.2s)
+Results: tmp/checkset/results/results_admin_20260218_103000.json
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+All suites: 4 checks across 2 suites — 4 passed, 0 failed, 0 skipped (2.5s)
+```
+
 ### JSON
 
-Every run writes structured results to `tmp/checkset/results/`:
+Every run writes structured results to `tmp/checkset/results/`. In suite mode, filenames include the suite name (e.g. `results_app_20260218_103000.json`).
 
 ```json
 {
@@ -340,6 +397,9 @@ bundle exec checkset --config examples/checkset.yml --parallel 3
 
 # Run a specific check by name
 bundle exec checkset --target https://hey.com --checks-dir examples/checks HeyHomepage
+
+# Clean up all output (screenshots, traces, results)
+bundle exec checkset --clean
 ```
 
 ## Exit Codes

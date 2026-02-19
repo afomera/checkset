@@ -10,6 +10,7 @@ module Checkset
       @filter = nil
       @suite_name = nil
       @config_path = "checkset.yml"
+      @domain = nil
       @clean = false
       parse_options!
     end
@@ -24,7 +25,7 @@ module Checkset
 
       if config.target_url
         run_single(config)
-      elsif (config_file = ConfigFile.load(@config_path))
+      elsif (config_file = ConfigFile.load(@config_path, domain: @domain))
         run_suites(config, config_file)
       else
         $stderr.puts "Error: --target URL is required (or provide a checkset.yml)"
@@ -162,6 +163,10 @@ module Checkset
 
         opts.on("--config FILE", "Path to checkset.yml (default: checkset.yml)") do |path|
           @config_path = path
+        end
+
+        opts.on("--domain DOMAIN", "Base domain for suite targets (overrides base_domain in yml)") do |domain|
+          @domain = domain
         end
 
         opts.on("--headed", "Run browser in headed mode") do
