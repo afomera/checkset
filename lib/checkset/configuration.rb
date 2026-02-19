@@ -16,7 +16,8 @@ module Checkset
                   :browser_type,
                   :viewport_size,
                   :slow_mo,
-                  :parallel
+                  :parallel,
+                  :retries
 
     def initialize
       @target_url           = ENV["CHECKSET_TARGET_URL"]
@@ -34,6 +35,7 @@ module Checkset
       @viewport_size        = { width: 1280, height: 720 }
       @slow_mo              = nil
       @parallel             = 1
+      @retries              = 0
     end
   end
 end

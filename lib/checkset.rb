@@ -15,6 +15,7 @@ require_relative "checkset/config_file"
 require_relative "checkset/runner"
 require_relative "checkset/reporter/cli"
 require_relative "checkset/reporter/json"
+require_relative "checkset/init"
 require_relative "checkset/cli"
 
 module Checkset

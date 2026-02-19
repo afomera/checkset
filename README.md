@@ -21,6 +21,14 @@ npx playwright install chromium
 
 ## Quick Start
 
+Scaffold a new project:
+
+```bash
+bundle exec checkset init
+```
+
+This creates a starter `checkset.yml` and `checks/homepage_loads.rb` to get you going.
+
 Create a check in `checks/`:
 
 ```ruby
@@ -240,6 +248,12 @@ bundle exec checkset --target http://localhost:3000 --headed --slow-mo 500
 # Run checks in parallel
 bundle exec checkset --target https://staging.myapp.com --parallel 4
 
+# Run only checks tagged :critical
+bundle exec checkset --target https://staging.myapp.com --tag critical
+
+# Retry failed checks up to 2 times (useful for flaky browser checks)
+bundle exec checkset --target https://staging.myapp.com --retries 2
+
 # All options
 bundle exec checkset --help
 ```
@@ -252,6 +266,8 @@ bundle exec checkset --help
 | `--suite NAME` | Run only the named suite from `checkset.yml` | all suites |
 | `--config FILE` | Path to config file | `checkset.yml` |
 | `--domain DOMAIN` | Base domain for `%{domain}` in suite targets | `base_domain` from yml |
+| `--tag TAG` | Only run checks tagged with TAG | all checks |
+| `--retries N` | Retry failed checks N times | `0` |
 | `--clean` | Remove all screenshots, traces, and results | |
 | `--headed` | Run browser in headed mode | headless |
 | `--browser TYPE` | `chromium`, `firefox`, or `webkit` | `chromium` |

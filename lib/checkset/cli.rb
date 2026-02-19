@@ -7,15 +7,22 @@ module Checkset
   class CLI
     def initialize(argv)
       @argv = argv
+      @init = @argv.first == "init"
       @filter = nil
       @suite_name = nil
       @config_path = "checkset.yml"
       @domain = nil
+      @tag = nil
       @clean = false
-      parse_options!
+      parse_options! unless @init
     end
 
     def run
+      if @init
+        Init.run
+        return
+      end
+
       if @clean
         clean!
         return
@@ -56,7 +63,7 @@ module Checkset
 
       cli_reporter.print_header
 
-      runner = Runner.new(configuration: config, filter: @filter)
+      runner = Runner.new(configuration: config, filter: @filter, tag: @tag)
       results = runner.run
 
       results.each { |r| cli_reporter.report_result(r) }
@@ -101,6 +108,7 @@ module Checkset
             runner = Runner.new(
               configuration: config,
               filter: @filter,
+              tag: @tag,
               target_url: suite.target_url,
               suite_name: suite.name,
               browser_manager: browser_manager,
@@ -149,7 +157,7 @@ module Checkset
 
     def parse_options!
       parser = OptionParser.new do |opts|
-        opts.banner = "Usage: checkset [options] [CheckName]"
+        opts.banner = "Usage: checkset [options] [CheckName]\n       checkset init"
         opts.separator ""
         opts.separator "Options:"
 
@@ -207,6 +215,14 @@ module Checkset
 
         opts.on("--preps-dir DIR", "Directory containing prep files (default: preps)") do |dir|
           Checkset.configuration.preps_paths = [dir]
+        end
+
+        opts.on("--tag TAG", "Only run checks tagged with TAG") do |tag|
+          @tag = tag.to_sym
+        end
+
+        opts.on("--retries N", Integer, "Retry failed checks N times (default: 0)") do |n|
+          Checkset.configuration.retries = n
         end
 
         opts.on("--clean", "Remove all screenshots, traces, and results") do

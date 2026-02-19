@@ -42,4 +42,44 @@ class TestCliParser < Minitest::Test
       assert_raises(SystemExit) { Checkset::CLI.new(["--version"]) }
     end
   end
+
+  def test_suite_flag
+    cli = Checkset::CLI.new(["--suite", "app", "--target", "https://example.com"])
+    assert_equal "app", cli.instance_variable_get(:@suite_name)
+  end
+
+  def test_config_flag
+    cli = Checkset::CLI.new(["--config", "custom.yml", "--target", "https://example.com"])
+    assert_equal "custom.yml", cli.instance_variable_get(:@config_path)
+  end
+
+  def test_domain_flag
+    cli = Checkset::CLI.new(["--domain", "staging.com", "--target", "https://example.com"])
+    assert_equal "staging.com", cli.instance_variable_get(:@domain)
+  end
+
+  def test_clean_flag
+    cli = Checkset::CLI.new(["--clean"])
+    assert_equal true, cli.instance_variable_get(:@clean)
+  end
+
+  def test_tag_flag
+    cli = Checkset::CLI.new(["--tag", "homepage", "--target", "https://example.com"])
+    assert_equal :homepage, cli.instance_variable_get(:@tag)
+  end
+
+  def test_retries_flag
+    Checkset::CLI.new(["--retries", "3", "--target", "https://example.com"])
+    assert_equal 3, Checkset.configuration.retries
+  end
+
+  def test_checks_dir_flag
+    Checkset::CLI.new(["--checks-dir", "custom/checks", "--target", "https://example.com"])
+    assert_equal ["custom/checks"], Checkset.configuration.checks_paths
+  end
+
+  def test_preps_dir_flag
+    Checkset::CLI.new(["--preps-dir", "custom/preps", "--target", "https://example.com"])
+    assert_equal ["custom/preps"], Checkset.configuration.preps_paths
+  end
 end

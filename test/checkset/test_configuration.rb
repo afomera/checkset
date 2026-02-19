@@ -21,6 +21,7 @@ class TestConfiguration < Minitest::Test
     assert_equal({ width: 1280, height: 720 }, config.viewport_size)
     assert_nil config.slow_mo
     assert_equal 1, config.parallel
+    assert_equal 0, config.retries
   end
 
   def test_configure_block

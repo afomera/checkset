@@ -4,9 +4,10 @@ require "fileutils"
 
 module Checkset
   class Runner
-    def initialize(configuration: Checkset.configuration, filter: nil, target_url: nil, suite_name: nil, browser_manager: nil, preloaded: false)
+    def initialize(configuration: Checkset.configuration, filter: nil, tag: nil, target_url: nil, suite_name: nil, browser_manager: nil, preloaded: false)
       @configuration = configuration
       @filter = filter
+      @tag = tag
       @target_url = target_url || @configuration.target_url
       @suite_name = suite_name
       @browser_manager = browser_manager || BrowserManager.new(configuration: configuration)
@@ -95,6 +96,10 @@ module Checkset
         classes.select! { |klass| klass.name&.include?(@filter) }
       end
 
+      if @tag
+        classes.select! { |klass| klass.tags.include?(@tag) }
+      end
+
       # Sort top-level checks first, then suite-specific checks, alphabetically within each group
       top_level_files = @suite_name ? @configuration.checks_paths.flat_map { |p| Dir.glob(File.join(p, "*.rb")).map { |f| File.expand_path(f) } } : []
 
@@ -106,6 +111,21 @@ module Checkset
     end
 
     def run_check(klass)
+      max_attempts = @configuration.retries + 1
+
+      max_attempts.times do |attempt|
+        result = attempt_check(klass)
+
+        # Return immediately on pass, skip, or last attempt
+        if result.passed? || result.status == :skipped || attempt == max_attempts - 1
+          return result
+        end
+
+        Checkset.logger.info("Retrying #{klass.name} (attempt #{attempt + 2}/#{max_attempts})")
+      end
+    end
+
+    def attempt_check(klass)
       result = Result.new(check_name: klass.name || klass.to_s)
       result.start!
 
